@@ -1,5 +1,13 @@
 const KEY = 'ble_logs'
 const MAX = 400
+// 单条数据上限：400 条 × 大负载可能逼近单个 storage key 的容量，超出部分截断并标注
+const MAX_DATA = 1024
+
+function clip(text) {
+  const s = String(text || '')
+  if (s.length <= MAX_DATA) return s
+  return s.slice(0, MAX_DATA) + '…(+' + (s.length - MAX_DATA) + ')'
+}
 
 function pad(n) {
   return n < 10 ? '0' + n : String(n)
@@ -70,7 +78,7 @@ function add(entry) {
     dir: entry.dir || 'system',
     type: entry.type || 'info',
     title: entry.title || '',
-    data: entry.data || '',
+    data: clip(entry.data),
     ok: entry.ok !== false
   }
   entries.unshift(item)
@@ -131,10 +139,5 @@ module.exports = {
       const i = listeners.indexOf(fn)
       if (i >= 0) listeners.splice(i, 1)
     }
-  },
-
-  unsubscribe: function (fn) {
-    const i = listeners.indexOf(fn)
-    if (i >= 0) listeners.splice(i, 1)
   }
 }

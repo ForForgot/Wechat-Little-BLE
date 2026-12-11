@@ -35,12 +35,23 @@ Page({
   },
 
   onLoad: function () {
+    this._visible = true
     this._unsub = logger.subscribe(this.scheduleRefresh.bind(this))
     this.refresh(logger.list())
   },
 
   onShow: function () {
+    this._visible = true
     this.refresh(logger.list())
+  },
+
+  onHide: function () {
+    // tabBar 页常驻后台，隐藏时不要跟着日志流重筛和 setData
+    this._visible = false
+    if (this._timer) {
+      clearTimeout(this._timer)
+      this._timer = null
+    }
   },
 
   onUnload: function () {
@@ -53,7 +64,7 @@ Page({
 
   // 高频日志时合并刷新，避免每条日志都全量重筛并 setData
   scheduleRefresh: function () {
-    if (this._timer) return
+    if (!this._visible || this._timer) return
     const that = this
     this._timer = setTimeout(function () {
       that._timer = null

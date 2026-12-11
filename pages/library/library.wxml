@@ -82,7 +82,7 @@
           <view class="row gap8">
             <text class="btn btn-mini" bindtap="moveStep" data-id="{{item.id}}" data-index="{{step.index}}" data-dir="-1">上</text>
             <text class="btn btn-mini" bindtap="moveStep" data-id="{{item.id}}" data-index="{{step.index}}" data-dir="1">下</text>
-            <text class="btn btn-mini" bindtap="toggleStepEnable" data-id="{{item.id}}" data-index="{{step.index}}">切</text>
+            <text wx:if="{{step.type === 'notify'}}" class="btn btn-mini" bindtap="toggleStepEnable" data-id="{{item.id}}" data-index="{{step.index}}">切</text>
             <text class="btn btn-mini btn-danger" bindtap="removeStep" data-id="{{item.id}}" data-index="{{step.index}}">删</text>
           </view>
         </view>

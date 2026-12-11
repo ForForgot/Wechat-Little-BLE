@@ -108,7 +108,10 @@ function decodeValue(uuid, buffer) {
     return bytes[1] + ' bpm'
   }
   if (short === '2A6E' && bytes.length >= 2) {
-    return (bytes[0] + (bytes[1] << 8)) / 100 + ' °C'
+    // sint16，单位 0.01 °C，必须按有符号解析，否则负温度会变成 6 万多度
+    let raw = bytes[0] + (bytes[1] << 8)
+    if (raw > 0x7FFF) raw -= 0x10000
+    return (raw / 100) + ' °C'
   }
   if (TEXT_CHARS.indexOf(short) >= 0) return format.utf8Decode(buffer)
   if (short === 'FFE1' || short === 'FFF1') return format.utf8Decode(buffer)

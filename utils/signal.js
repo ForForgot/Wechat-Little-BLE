@@ -7,12 +7,36 @@ const RSSI_MAX = -30
 
 const histories = {}
 const listeners = []
+const NOTIFY_INTERVAL = 250
 let lastPrune = 0
+let lastNotify = 0
+let notifyTimer = null
 
-function notify() {
+function flush() {
   for (let i = 0; i < listeners.length; i++) {
     try { listeners[i]() } catch (e) { /* ignore */ }
   }
+}
+
+// 广播回调可能每秒十几次，逐条通知会让信号页不停重绘 canvas。
+// 首次立即通知，之后最多每 250ms 一次；清空这类一次性动作走立即通知。
+function notify(immediate) {
+  const now = Date.now()
+  if (immediate || now - lastNotify >= NOTIFY_INTERVAL) {
+    lastNotify = now
+    if (notifyTimer) {
+      clearTimeout(notifyTimer)
+      notifyTimer = null
+    }
+    flush()
+    return
+  }
+  if (notifyTimer) return
+  notifyTimer = setTimeout(function () {
+    notifyTimer = null
+    lastNotify = Date.now()
+    flush()
+  }, NOTIFY_INTERVAL)
 }
 
 // 全局只订阅一次，页面切换不会丢采样
@@ -80,12 +104,7 @@ function spark(deviceId, count) {
 
 function clear(deviceId) {
   delete histories[deviceId]
-  notify()
-}
-
-function clearAll() {
-  Object.keys(histories).forEach(function (k) { delete histories[k] })
-  notify()
+  notify(true)
 }
 
 function prune(maxAge) {
@@ -104,7 +123,6 @@ module.exports = {
   stats: stats,
   spark: spark,
   clear: clear,
-  clearAll: clearAll,
   prune: prune,
   subscribe: function (fn) {
     if (listeners.indexOf(fn) < 0) listeners.push(fn)
@@ -112,9 +130,5 @@ module.exports = {
       const i = listeners.indexOf(fn)
       if (i >= 0) listeners.splice(i, 1)
     }
-  },
-  unsubscribe: function (fn) {
-    const i = listeners.indexOf(fn)
-    if (i >= 0) listeners.splice(i, 1)
   }
 }

@@ -69,11 +69,17 @@ function runStep(step, ctx) {
   }
 }
 
+// 早退路径也要回调 onDone，否则调用方的「运行中」状态会一直卡住
+function reject(options, message) {
+  if (options.onDone) options.onDone(false, message)
+  return Promise.resolve({ ok: false, message: message })
+}
+
 function run(macro, ctx) {
   const options = ctx || {}
-  if (running) return Promise.resolve({ ok: false, message: '已有宏在运行' })
+  if (running) return reject(options, '已有宏在运行')
   const steps = (macro.steps || []).slice()
-  if (!steps.length) return Promise.resolve({ ok: false, message: '该宏没有步骤' })
+  if (!steps.length) return reject(options, '该宏没有步骤')
 
   running = true
   stopped = false

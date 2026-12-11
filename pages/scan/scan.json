@@ -1,5 +1,4 @@
 {
   "navigationBarTitleText": "设备扫描",
-  "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark"
+  "enablePullDownRefresh": true
 }

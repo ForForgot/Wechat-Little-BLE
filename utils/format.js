@@ -39,6 +39,13 @@ function utf8Decode(buffer) {
     } else if (b >= 0xE0 && b < 0xF0 && i + 2 < bytes.length) {
       out += String.fromCharCode(((b & 0x0F) << 12) | ((bytes[i + 1] & 0x3F) << 6) | (bytes[i + 2] & 0x3F))
       i += 2
+    } else if (b >= 0xF0 && b < 0xF8 && i + 3 < bytes.length) {
+      // 4 字节序列（emoji 等增补平面字符），还原成代理对
+      const cp = ((b & 0x07) << 18) | ((bytes[i + 1] & 0x3F) << 12) |
+        ((bytes[i + 2] & 0x3F) << 6) | (bytes[i + 3] & 0x3F)
+      const offset = cp - 0x10000
+      out += String.fromCharCode(0xD800 + (offset >> 10), 0xDC00 + (offset & 0x3FF))
+      i += 3
     } else {
       out += '\\x' + ('0' + b.toString(16)).slice(-2).toUpperCase()
     }
@@ -49,13 +56,28 @@ function utf8Decode(buffer) {
 function utf8Encode(str) {
   const bytes = []
   for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i)
+    let c = str.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const next = i + 1 < str.length ? str.charCodeAt(i + 1) : 0
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        // 合法的代理对：合并成增补平面码点，按 4 字节编码
+        c = 0x10000 + ((c - 0xD800) << 10) + (next - 0xDC00)
+        i++
+      } else {
+        c = 0xFFFD
+      }
+    } else if (c >= 0xDC00 && c <= 0xDFFF) {
+      // 孤立代理项按 U+FFFD 编码，避免写出非法 UTF-8
+      c = 0xFFFD
+    }
     if (c < 0x80) {
       bytes.push(c)
     } else if (c < 0x800) {
       bytes.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F))
-    } else {
+    } else if (c < 0x10000) {
       bytes.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F))
+    } else {
+      bytes.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 0x3F), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F))
     }
   }
   return new Uint8Array(bytes).buffer

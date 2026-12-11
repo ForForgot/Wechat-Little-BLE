@@ -35,16 +35,6 @@ function add(cmd) {
   return item
 }
 
-function update(id, patch) {
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].id !== id) continue
-    items[i] = Object.assign({}, items[i], patch, { id: id })
-    persist()
-    return items[i]
-  }
-  return null
-}
-
 function remove(id) {
   items = items.filter(function (c) { return c.id !== id })
   persist()
@@ -63,7 +53,6 @@ module.exports = {
   list: list,
   get: get,
   add: add,
-  update: update,
   remove: remove,
   clear: clear,
   count: count

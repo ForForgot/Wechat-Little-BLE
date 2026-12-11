@@ -92,6 +92,7 @@ Page({
     macroTargetIndex: 0,
     macroTargetLabel: '',
     macroRunning: false,
+    macroRunningId: '',
     macroProgress: ''
   },
 
@@ -165,11 +166,14 @@ Page({
 
   onValue: function (evt) {
     const services = this.data.services
+    // iOS 与 Android 返回的 UUID 大小写可能不一致，比较前统一归一化
+    const serviceId = uuids.compact(evt.serviceId)
+    const characteristicId = uuids.compact(evt.characteristicId)
     for (let i = 0; i < services.length; i++) {
-      if (services[i].uuid !== evt.serviceId) continue
+      if (uuids.compact(services[i].uuid) !== serviceId) continue
       for (let j = 0; j < services[i].chars.length; j++) {
         const c = services[i].chars[j]
-        if (c.uuid !== evt.characteristicId) continue
+        if (uuids.compact(c.uuid) !== characteristicId) continue
         const patch = {}
         const key = 'services[' + i + '].chars[' + j + ']'
         patch[key + '.valueHex'] = evt.hex
@@ -487,7 +491,7 @@ Page({
       return
     }
 
-    this.setData({ macroRunning: true, macroProgress: '准备执行…' })
+    this.setData({ macroRunning: true, macroRunningId: macro.id, macroProgress: '准备执行…' })
     runner.run(macro, {
       deviceId: this.data.deviceId,
       serviceUuid: target.serviceUuid,
@@ -496,7 +500,7 @@ Page({
         that.setData({ macroProgress: '(' + (index + 1) + '/' + total + ') ' + label })
       },
       onDone: function (ok, message) {
-        that.setData({ macroRunning: false, macroProgress: message })
+        that.setData({ macroRunning: false, macroRunningId: '', macroProgress: message })
         wx.showToast({ title: message, icon: ok ? 'success' : 'none' })
       }
     })

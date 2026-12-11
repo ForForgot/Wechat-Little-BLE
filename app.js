@@ -5,6 +5,17 @@ const signal = require('./utils/signal.js')
 const SETTINGS_KEY = 'ble_settings'
 const FAVORITES_KEY = 'ble_favorites'
 
+// 存储配额不足或被系统回收时 setStorageSync 会抛错，不能让一次点击把页面带崩
+function persist(key, value) {
+  try {
+    wx.setStorageSync(key, value)
+    return true
+  } catch (e) {
+    logger.warn('storage', '写入 ' + key + ' 失败：' + (e && e.errMsg ? e.errMsg : '配额不足'))
+    return false
+  }
+}
+
 const DEFAULT_SETTINGS = {
   rssiThreshold: -95,
   onlyConnectable: false,
@@ -42,7 +53,7 @@ App({
 
   saveSettings: function (patch) {
     this.globalData.settings = Object.assign({}, this.globalData.settings, patch)
-    wx.setStorageSync(SETTINGS_KEY, this.globalData.settings)
+    persist(SETTINGS_KEY, this.globalData.settings)
     return this.globalData.settings
   },
 
@@ -63,19 +74,21 @@ App({
       list.push(deviceId)
     }
     this.globalData.favorites = list
-    wx.setStorageSync(FAVORITES_KEY, list)
+    persist(FAVORITES_KEY, list)
     return index < 0
   },
 
   resetSettings: function () {
     this.globalData.settings = Object.assign({}, DEFAULT_SETTINGS)
-    wx.setStorageSync(SETTINGS_KEY, this.globalData.settings)
+    persist(SETTINGS_KEY, this.globalData.settings)
+    // 演示模式是 ble 的运行态，只改存储会让开关显示关闭但仍在出模拟设备
+    ble.setDemoMode(!!this.globalData.settings.demoMode)
     return this.globalData.settings
   },
 
   clearFavorites: function () {
     this.globalData.favorites = []
-    wx.setStorageSync(FAVORITES_KEY, [])
+    persist(FAVORITES_KEY, [])
   },
 
   setLastTarget: function (serviceUuid, characteristicUuid) {

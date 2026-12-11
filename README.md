@@ -42,7 +42,7 @@
 | **扫描** | 卡片式设备列表、实时 RSSI 信号条与迷你趋势、名称/MAC/厂商搜索、已收藏 / 仅可连接 / 强信号筛选、下拉刷新、自动停止扫描；展开查看广播原始 hex 与 AD Structure 解析（Flags、设备名、发射功率、服务 UUID、厂商数据、服务数据） |
 | **信号曲线** | canvas 2d 实时折线图（最近 90 个采样、每 500 ms 一点）、当前/最强/最弱/平均统计、清空历史；进入该页时扫描继续保持 |
 | **设备详情** | 连接状态与 MTU 展示、可折叠服务树、Bluetooth SIG UUID 名称字典、属性徽标、四种显示格式、已知特征值语义解析、Read / Write / Notify / Indicate、按 MTU 自动分包写入、writeNoResponse、常用命令填入、宏执行面板 |
-| **调试库** | 常用命令增删改与复制；宏序列编排（写入、延时、读取、订阅开关），步骤支持上下移动、删除、清空；命令过多时自动分页 |
+| **调试库** | 常用命令新增、删除与复制；宏序列编排（写入、延时、读取、订阅开关），步骤支持上下移动、删除、清空；命令过多时自动分页 |
 | **通信日志** | 结构化记录扫描、连接、读写、订阅与宏执行事件；按天分组、按方向/错误筛选、搜索、复制导出（含日期）、清空 |
 | **设置** | 扫描阈值、重复广播、自动停止、期望 MTU、默认格式、演示模式、本地数据清理、使用说明入口 |
 | **使用说明** | 快速开始、页面功能、数据格式、平台限制、隐私说明、演示模式引导 |
@@ -91,7 +91,7 @@
 | 格式 | 显示示例 | 输入示例 | 约束 |
 |---|---|---|---|
 | `HEX` | `01 02 AB CD` | `01 02`、`0x0102`、`01-02` | 允许空格/逗号/连字符/冒号/`0x`；长度须为偶数 |
-| `UTF8` | `中文AB` | `中文AB` | 手动 UTF-8 编解码，不含 BOM |
+| `UTF8` | `中文AB` | `中文AB` | 手动 UTF-8 编解码，支持 emoji 等 4 字节字符，不含 BOM |
 | `DEC` | `1 2 171 205` | `1 2 171 205` | 每个字节 0-255 |
 | `BIN` | `00000001 00000010` | `0000000100000010` | 长度须为 8 的倍数 |
 
@@ -233,7 +233,7 @@ node scripts/gen-tabbar-icons.js
 - [小程序用户隐私保护指引内容介绍（隐私接口映射表）](https://developers.weixin.qq.com/miniprogram/dev/framework/user-privacy/miniprogram-intro)
 - [隐私授权开发指南](https://developers.weixin.qq.com/miniprogram/dev/framework/user-privacy/PrivacyAuthorize.html)
 - [用户隐私保护指引填写说明](https://developers.weixin.qq.com/miniprogram/dev/framework/user-privacy/)
-- [蓝牙低功耗（BLE）开发指南](https://developers.weixin.qq.com/minigame/dev/guide/device/ble.html)
+- [蓝牙能力介绍与调试注意事项](https://developers.weixin.qq.com/miniprogram/dev/framework/device/bluetooth.html)
 - [app.json 全局配置（requiredPrivateInfos / permission）](https://developers.weixin.qq.com/miniprogram/dev/reference/configuration/app.html)
 - [小程序备案常见问答](https://developers.weixin.qq.com/miniprogram/product/record/company_representative.html)
 - [微信小程序平台常见拒绝情形](https://developers.weixin.qq.com/miniprogram/product/reject.html)

@@ -7,11 +7,15 @@ function messageOf(err) {
 
 function codeOf(err) {
   if (!err) return 0
-  return err.errno || err.errCode || 0
+  const raw = err.raw || {}
+  return err.errno || err.errCode || raw.errno || raw.errCode || 0
 }
 
 function isPrivacyError(err) {
-  return /privacy|隐私|api scope|112|103|104/i.test(messageOf(err))
+  const code = codeOf(err)
+  if (code === 112 || code === 103 || code === 104) return true
+  // 错误码缺失时退回看文案；不再从消息里猜数字，避免把无关错误误判成隐私问题
+  return /privacy|隐私|api scope|not declared/i.test(messageOf(err))
 }
 
 // 基础库 2.32.3 起，隐私接口调用前必须同步用户的同意状态。
@@ -50,8 +54,9 @@ function ensure() {
 function describe(err) {
   if (!isPrivacyError(err)) return ''
   const msg = messageOf(err)
-  if (/not declared|privacy api banned|未声明|112/i.test(msg)) return DECLARATION_HINT
-  if (codeOf(err) === 103 || codeOf(err) === 104 || /reject|deny|拒绝/i.test(msg)) {
+  const code = codeOf(err)
+  if (code === 112 || /not declared|privacy api banned|未声明/i.test(msg)) return DECLARATION_HINT
+  if (code === 103 || code === 104 || /reject|deny|拒绝/i.test(msg)) {
     return REJECT_HINT + '，请稍后点击重新授权'
   }
   return REJECT_HINT

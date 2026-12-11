@@ -318,6 +318,8 @@ function connect(deviceId) {
     })
     .catch(function (err) {
       state.connection = 'disconnected'
+      // 失败后不要留下 deviceId，否则迟到的事件与后续 closeConnection 会指向一台没连上的设备
+      state.deviceId = ''
       logger.error('ble', '连接失败: ' + err.message)
       emit('state', snapshot())
       throw err
@@ -449,13 +451,58 @@ function release() {
   })
 }
 
+// 切换演示模式必须先按「当前」传输层把资源释放干净，再改 state.demo。
+// 否则 release 收尾阶段的 closeBluetoothAdapter 会落到另一套实现上，真实适配器关不掉。
+function applyDemoMode(next) {
+  if (next === state.demo) return Promise.resolve(snapshot())
+  if (!state.initialized) {
+    state.demo = next
+    if (!next) demo.stop()
+    emit('state', snapshot())
+    return Promise.resolve(snapshot())
+  }
+  return release().then(function () {
+    state.demo = next
+    if (!next) demo.stop()
+    logger.info('ble', next ? '切换到演示模式' : '切换到真实蓝牙')
+    emit('state', snapshot())
+    return snapshot()
+  })
+}
+
+// 串行执行，连续快速拨动开关时以最后一次为准，且不会让链条因异常断掉
+let demoChain = Promise.resolve()
+let demoPending = 0
+
+function setDemoMode(value) {
+  const next = !!value
+  // 空闲且未初始化时没有资源要释放，直接同步生效：
+  // 启动阶段 onLaunch 之后紧跟页面 onShow，异步生效会让扫描页读到旧状态
+  if (demoPending === 0 && !state.initialized) {
+    if (next === state.demo) return Promise.resolve(snapshot())
+    state.demo = next
+    if (!next) demo.stop()
+    emit('state', snapshot())
+    return Promise.resolve(snapshot())
+  }
+  demoPending++
+  demoChain = demoChain
+    .then(function () { return applyDemoMode(next) })
+    .catch(function (err) {
+      logger.warn('ble', '切换演示模式失败：' + (err && err.message ? err.message : err))
+      return snapshot()
+    })
+    .then(function (snap) {
+      demoPending--
+      return snap
+    })
+  return demoChain
+}
+
 module.exports = {
   on: on,
   off: off,
-  setDemoMode: function (value) {
-    state.demo = !!value
-    if (!state.demo) demo.stop()
-  },
+  setDemoMode: setDemoMode,
   isDemoMode: function () { return state.demo },
   configure: function (opts) {
     // 只记录期望值，state.mtu 必须由协商结果决定

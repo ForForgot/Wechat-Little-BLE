@@ -6,10 +6,23 @@ const macroStore = require('../../utils/macros.js')
 
 const FORMATS = ['HEX', 'UTF8', 'DEC', 'BIN']
 
+// slider / switch 的颜色是组件属性，不能用 CSS 变量，只能按当前主题取色
+const BRAND = { light: '#185FA5', dark: '#2E7FC4' }
+
+function brandColor() {
+  try {
+    const info = wx.getAppBaseInfo ? wx.getAppBaseInfo() : wx.getSystemInfoSync()
+    return info.theme === 'dark' ? BRAND.dark : BRAND.light
+  } catch (e) {
+    return BRAND.light
+  }
+}
+
 Page({
   data: {
     formats: FORMATS,
     settings: {},
+    brandColor: BRAND.light,
     logCount: 0,
     favoriteCount: 0,
     commandCount: 0,
@@ -17,6 +30,9 @@ Page({
   },
 
   onLoad: function () {
+    const that = this
+    this._onTheme = function () { that.sync() }
+    if (wx.onThemeChange) wx.onThemeChange(this._onTheme)
     this.sync()
   },
 
@@ -24,9 +40,14 @@ Page({
     this.sync()
   },
 
+  onUnload: function () {
+    if (wx.offThemeChange && this._onTheme) wx.offThemeChange(this._onTheme)
+  },
+
   sync: function () {
     this.setData({
       settings: app.getSettings(),
+      brandColor: brandColor(),
       logCount: logger.list().length,
       favoriteCount: app.getFavorites().length,
       commandCount: commandStore.count(),
@@ -63,12 +84,13 @@ Page({
 
   onDemoMode: function (e) {
     const value = !!e.detail.value
-    // 切换前释放真实适配器 / 演示定时器，回到扫描页时会重新初始化
-    ble.release()
-    ble.setDemoMode(value)
-    app.saveSettings({ demoMode: value })
-    this.sync()
-    wx.showToast({ title: value ? '演示模式已开启' : '演示模式已关闭', icon: 'none' })
+    const that = this
+    // setDemoMode 内部会先按当前传输层释放适配器 / 定时器，再切换，避免关不干净
+    ble.setDemoMode(value).then(function () {
+      app.saveSettings({ demoMode: value })
+      that.sync()
+      wx.showToast({ title: value ? '演示模式已开启' : '演示模式已关闭', icon: 'none' })
+    })
   },
 
   gotoHelp: function () {

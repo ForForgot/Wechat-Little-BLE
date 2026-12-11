@@ -214,8 +214,5 @@ module.exports = {
   services: services,
   characteristics: characteristics,
   valueFor: valueFor,
-  setNotify: setNotify,
-  isDemoDevice: function (deviceId) {
-    return String(deviceId).indexOf('DEMO-') === 0
-  }
+  setNotify: setNotify
 }

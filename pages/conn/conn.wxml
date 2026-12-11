@@ -139,7 +139,7 @@
         <text class="strong">{{item.name}}</text>
         <text class="muted"> · {{item.stepCount}} 步</text>
       </view>
-      <view class="btn btn-mini btn-primary" bindtap="bindMacroRun" data-id="{{item.id}}">{{macroRunning ? '运行中' : '运行'}}</view>
+      <view class="btn btn-mini btn-primary" bindtap="bindMacroRun" data-id="{{item.id}}">{{macroRunning && macroRunningId === item.id ? '运行中' : '运行'}}</view>
     </view>
     <view class="row gap12" style="margin-top:16rpx">
       <view class="btn grow" bindtap="gotoLibrary">管理宏</view>

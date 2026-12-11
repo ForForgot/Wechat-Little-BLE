@@ -5,13 +5,13 @@
       <text class="title">RSSI 阈值</text>
       <text class="badge badge-info">{{settings.rssiThreshold}} dBm</text>
     </view>
-    <slider min="{{-110}}" max="{{-40}}" step="{{5}}" value="{{settings.rssiThreshold}}" bindchange="onRssi" activeColor="#185FA5" />
+    <slider min="{{-110}}" max="{{-40}}" step="{{5}}" value="{{settings.rssiThreshold}}" bindchange="onRssi" activeColor="{{brandColor}}" />
     <view class="tiny">信号弱于该值的设备不会出现在扫描列表中</view>
 
     <view class="divider"></view>
     <view class="between">
       <text class="title">允许重复广播</text>
-      <switch checked="{{settings.allowDuplicates}}" bindchange="onDuplicates" color="#185FA5" />
+      <switch checked="{{settings.allowDuplicates}}" bindchange="onDuplicates" color="{{brandColor}}" />
     </view>
     <view class="tiny">开启后可实时刷新 RSSI，但回调频率更高</view>
 
@@ -20,7 +20,7 @@
       <text class="title">自动停止扫描</text>
       <text class="badge badge-info">{{settings.scanTimeout}} 秒</text>
     </view>
-    <slider min="{{0}}" max="{{60}}" step="{{5}}" value="{{settings.scanTimeout}}" bindchange="onTimeout" activeColor="#185FA5" />
+    <slider min="{{0}}" max="{{60}}" step="{{5}}" value="{{settings.scanTimeout}}" bindchange="onTimeout" activeColor="{{brandColor}}" />
     <view class="tiny">0 表示持续扫描，直到手动停止</view>
   </view>
 
@@ -30,7 +30,7 @@
       <text class="title">期望 MTU</text>
       <text class="badge badge-info">{{settings.mtu}} 字节</text>
     </view>
-    <slider min="{{23}}" max="{{247}}" step="{{1}}" value="{{settings.mtu}}" bindchange="onMtu" activeColor="#185FA5" />
+    <slider min="{{23}}" max="{{247}}" step="{{1}}" value="{{settings.mtu}}" bindchange="onMtu" activeColor="{{brandColor}}" />
     <view class="tiny">仅 Android 支持主动协商；写入会按 MTU-3 自动分包</view>
 
     <view class="divider"></view>
@@ -44,7 +44,7 @@
   <view class="card">
     <view class="between">
       <text class="title">演示模式</text>
-      <switch checked="{{settings.demoMode}}" bindchange="onDemoMode" color="#185FA5" />
+      <switch checked="{{settings.demoMode}}" bindchange="onDemoMode" color="{{brandColor}}" />
     </view>
     <view class="tiny" style="margin-top:8rpx">开启后展示模拟设备、服务与特征值，无需蓝牙硬件和定位权限，也不会调用真实蓝牙接口</view>
     <view class="divider"></view>
@@ -70,7 +70,7 @@
   <view class="section-title">关于</view>
   <view class="card">
     <view class="title">BLE 调试工具</view>
-    <view class="muted" style="margin-top:10rpx">对标 nRF Connect 的微信小程序蓝牙调试器</view>
+    <view class="muted" style="margin-top:10rpx">参考业界通用 BLE 调试工具交互的微信小程序蓝牙调试器</view>
     <view class="tiny" style="margin-top:12rpx">仅实现中心设备（Central）角色。连接态 RSSI、Descriptor/CCCD 列表与配对管理受微信 BLE 接口限制，暂不可用；iOS 不支持主动 MTU 协商。</view>
   </view>
 </view>
