@@ -7,7 +7,7 @@
     <view class="chip {{!favoritesOnly && !onlyConnectable && rssiThreshold <= -95 ? 'chip-active' : ''}}" bindtap="resetFilters">全部</view>
     <view class="chip {{favoritesOnly ? 'chip-active' : ''}}" bindtap="toggleFavorites">已收藏</view>
     <view class="chip {{onlyConnectable ? 'chip-active' : ''}}" bindtap="toggleConnectable">仅可连接</view>
-    <view class="chip {{rssiThreshold > -95 ? 'chip-active' : ''}}" bindtap="toggleStrong">信号 &gt; -70</view>
+    <view class="chip {{rssiThreshold > -95 ? 'chip-active' : ''}}" bindtap="toggleStrong">信号 > -70</view>
   </view>
 
   <view wx:if="{{notice}}" class="state-bar state-bar-error">
