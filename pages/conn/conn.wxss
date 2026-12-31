@@ -5,6 +5,8 @@
 .badge { margin-right: 8rpx; }
 .chip { padding: 8rpx 20rpx; }
 .macro-row { padding: 14rpx 0; border-bottom: 1rpx solid #EDF0F4; }
+/* 写入 / 宏面板限制高度，常用命令或宏较多时内部滚动，不再顶满整屏 */
+.panel { max-height: 70vh; overflow-y: auto; }
 
 @media (prefers-color-scheme: dark) {
   .macro-row { border-bottom-color: #262D36; }

@@ -19,7 +19,7 @@ function propertyBadges(props) {
   return out
 }
 
-function mapCharacteristic(c) {
+function mapCharacteristic(c, serviceId) {
   const props = c.properties || {}
   const short = uuids.displayUuid(c.uuid)
   const name = uuids.nameOf(c.uuid)
@@ -38,7 +38,8 @@ function mapCharacteristic(c) {
     propBadges: propertyBadges(props),
     canWrite: !!(props.write || props.writeNoResponse),
     canNotify: !!(props.notify || props.indicate),
-    notifying: false,
+    // 从调试库 / 日志页返回时会重新枚举，订阅状态以 BLE 模块的记录为准
+    notifying: serviceId ? ble.isNotifying(serviceId, c.uuid) : false,
     valueHex: '',
     valueText: '',
     parsed: ''
@@ -84,6 +85,7 @@ Page({
     writeText: '',
     writeNoResponse: false,
     writeTypeSupported: false,
+    writeSending: false,
     savedCommands: [],
     showMacroPanel: false,
     macroList: [],
@@ -128,10 +130,14 @@ Page({
       clearTimeout(this._logTimer)
       this._logTimer = null
     }
+    if (this._valueTimer) {
+      clearTimeout(this._valueTimer)
+      this._valueTimer = null
+    }
     this._unsub.forEach(function (fn) { fn() })
     this._unsub = []
-    // 只断开连接，保留适配器与全局监听；扫描页 onShow 会直接继续扫描
-    ble.closeConnection()
+    // 保留连接：跳调试库 / 日志、返回扫描页都不应断连，
+    // 只有用户显式点「断开」或系统蓝牙关闭时才结束连接
   },
 
   onState: function (state) {
@@ -165,32 +171,62 @@ Page({
   },
 
   onValue: function (evt) {
+    // 高频通知（心率、传感器等）先缓存，200ms 合并一次 setData，避免界面掉帧
+    if (!this._pendingValues) this._pendingValues = {}
+    const key = uuids.compact(evt.serviceId) + '/' + uuids.compact(evt.characteristicId)
+    this._pendingValues[key] = evt
+    if (this._valueTimer) return
+    const that = this
+    this._valueTimer = setTimeout(function () {
+      that._valueTimer = null
+      that.flushValues()
+    }, 200)
+  },
+
+  flushValues: function () {
+    const pending = this._pendingValues || {}
+    this._pendingValues = {}
+    const keys = Object.keys(pending)
+    if (!keys.length) return
+    const patch = {}
     const services = this.data.services
-    // iOS 与 Android 返回的 UUID 大小写可能不一致，比较前统一归一化
-    const serviceId = uuids.compact(evt.serviceId)
-    const characteristicId = uuids.compact(evt.characteristicId)
-    for (let i = 0; i < services.length; i++) {
-      if (uuids.compact(services[i].uuid) !== serviceId) continue
-      for (let j = 0; j < services[i].chars.length; j++) {
-        const c = services[i].chars[j]
-        if (uuids.compact(c.uuid) !== characteristicId) continue
-        const patch = {}
-        const key = 'services[' + i + '].chars[' + j + ']'
-        patch[key + '.valueHex'] = evt.hex
-        patch[key + '.valueText'] = format.formatValue(evt.value, this.data.valueFormat)
-        patch[key + '.parsed'] = uuids.decodeValue(evt.characteristicId, evt.value)
-        this.setData(patch)
-        return
+    keys.forEach(function (key) {
+      const evt = pending[key]
+      // iOS 与 Android 返回的 UUID 大小写可能不一致，比较前统一归一化
+      const serviceId = uuids.compact(evt.serviceId)
+      const characteristicId = uuids.compact(evt.characteristicId)
+      for (let i = 0; i < services.length; i++) {
+        if (uuids.compact(services[i].uuid) !== serviceId) continue
+        for (let j = 0; j < services[i].chars.length; j++) {
+          const c = services[i].chars[j]
+          if (uuids.compact(c.uuid) !== characteristicId) continue
+          const path = 'services[' + i + '].chars[' + j + ']'
+          patch[path + '.valueHex'] = evt.hex
+          patch[path + '.valueText'] = format.formatValue(evt.value, this.data.valueFormat)
+          patch[path + '.parsed'] = uuids.decodeValue(evt.characteristicId, evt.value)
+          return
+        }
       }
-    }
+    }, this)
+    if (Object.keys(patch).length) this.setData(patch)
   },
 
   connectAndDiscover: function () {
     const that = this
     const id = this.data.deviceId
-    this.setData({ loading: true, error: '', connection: 'connecting', connectionText: '连接中' })
+    const st = ble.getState()
+    // 已经连着这台设备（例如刚从调试库返回）时不再重复连接，只重新枚举服务
+    const already = st.connection === 'connected' && st.deviceId === id
+    this.setData({
+      loading: true,
+      error: '',
+      connection: already ? 'connected' : 'connecting',
+      connectionText: already ? '已连接' : '连接中',
+      mtu: st.mtu
+    })
 
-    ble.connect(id)
+    const begin = already ? Promise.resolve() : ble.connect(id)
+    begin
       .then(function () {
         that.setData({ connection: 'connected', connectionText: '已连接', mtu: ble.getState().mtu })
         return ble.getServices(id)
@@ -223,7 +259,9 @@ Page({
         return ble.getCharacteristics(id, svc.uuid)
           .then(function (chars) {
             const patch = {}
-            patch['services[' + index + '].chars'] = chars.map(mapCharacteristic)
+            patch['services[' + index + '].chars'] = chars.map(function (c) {
+              return mapCharacteristic(c, svc.uuid)
+            })
             patch['services[' + index + '].loaded'] = true
             that.setData(patch)
           })
@@ -292,16 +330,37 @@ Page({
     app.saveSettings({ defaultFormat: valueFormat })
   },
 
+  // 读 / 写 / 订阅都是异步操作，请求未返回前禁止重复触发，避免 10011/10012
+  beginAction: function (key) {
+    if (!this._actions) this._actions = {}
+    if (this._actions[key]) return false
+    this._actions[key] = true
+    return true
+  },
+
+  endAction: function (key) {
+    if (this._actions) delete this._actions[key]
+  },
+
   bindRead: function (e) {
     const si = Number(e.currentTarget.dataset.si)
     const ci = Number(e.currentTarget.dataset.ci)
     const svc = this.data.services[si]
     const c = svc.chars[ci]
+    const key = 'read:' + si + ':' + ci
+    if (!this.beginAction(key)) {
+      wx.showToast({ title: '读取中，请稍候', icon: 'none' })
+      return
+    }
+    const that = this
     ble.read({
       deviceId: this.data.deviceId,
       serviceId: svc.uuid,
       characteristicId: c.uuid
+    }).then(function () {
+      that.endAction(key)
     }).catch(function (err) {
+      that.endAction(key)
       wx.showToast({ title: ble.describeError(err), icon: 'none' })
     })
   },
@@ -313,6 +372,11 @@ Page({
     const c = svc.chars[ci]
     const enable = !c.notifying
     const that = this
+    const key = 'notify:' + si + ':' + ci
+    if (!this.beginAction(key)) {
+      wx.showToast({ title: '订阅操作进行中', icon: 'none' })
+      return
+    }
     ble.notify({
       deviceId: this.data.deviceId,
       serviceId: svc.uuid,
@@ -320,11 +384,13 @@ Page({
       enable: enable,
       indicate: !c.props.notify && c.props.indicate
     }).then(function () {
+      that.endAction(key)
       const patch = {}
       patch['services[' + si + '].chars[' + ci + '].notifying'] = enable
       that.setData(patch)
       wx.showToast({ title: enable ? '已开启订阅' : '已关闭订阅', icon: 'none' })
     }).catch(function (err) {
+      that.endAction(key)
       wx.showToast({ title: ble.describeError(err), icon: 'none' })
     })
   },
@@ -382,6 +448,11 @@ Page({
       wx.showToast({ title: '单次写入请勿超过 512 字节', icon: 'none' })
       return
     }
+    if (!this.beginAction('write')) {
+      wx.showToast({ title: '发送中，请稍候', icon: 'none' })
+      return
+    }
+    this.setData({ writeSending: true })
     ble.write({
       deviceId: this.data.deviceId,
       serviceId: this._target.serviceId,
@@ -389,9 +460,12 @@ Page({
       buffer: parsed.buffer,
       writeType: this.data.writeNoResponse ? 'writeNoResponse' : 'write'
     }).then(function () {
-      that.setData({ writeText: '', showWritePanel: false })
+      that.endAction('write')
+      that.setData({ writeText: '', showWritePanel: false, writeSending: false })
       wx.showToast({ title: '发送成功', icon: 'success' })
     }).catch(function (err) {
+      that.endAction('write')
+      that.setData({ writeSending: false })
       wx.showToast({ title: ble.describeError(err), icon: 'none' })
     })
   },

@@ -6,6 +6,7 @@ const macros = require('./macros.js')
 
 let running = false
 let stopped = false
+let stopReason = ''
 let pending = null
 
 function wait(ms) {
@@ -83,7 +84,20 @@ function run(macro, ctx) {
 
   running = true
   stopped = false
+  stopReason = ''
   logger.info('macro', '开始执行宏「' + macro.name + '」，共 ' + steps.length + ' 步')
+
+  // 设备断连或蓝牙被关闭时自动停止，否则剩余步骤会逐个报错
+  const offConnection = ble.on('connection', function (res) {
+    if (!res.connected) stop('disconnect')
+  })
+  const offAdapter = ble.on('adapter', function (res) {
+    if (!res.available) stop('disconnect')
+  })
+  function cleanup() {
+    offConnection()
+    offAdapter()
+  }
 
   let chain = Promise.resolve()
   steps.forEach(function (step, index) {
@@ -96,14 +110,16 @@ function run(macro, ctx) {
 
   return chain.then(function () {
     running = false
+    cleanup()
     const ok = !stopped
-    const message = ok ? '宏执行完成' : '宏已停止'
+    const message = ok ? '宏执行完成' : (stopReason === 'disconnect' ? '连接已断开，宏已停止' : '宏已停止')
     if (ok) logger.info('macro', message + '：' + macro.name)
     else logger.warn('macro', message + '：' + macro.name)
     if (options.onDone) options.onDone(ok, message)
     return { ok: ok, message: message }
   }).catch(function (err) {
     running = false
+    cleanup()
     const message = (err && err.message) || String(err)
     logger.error('macro', '宏中断：' + message)
     if (options.onDone) options.onDone(false, message)
@@ -111,9 +127,10 @@ function run(macro, ctx) {
   })
 }
 
-function stop() {
+function stop(reason) {
   if (!running) return
   stopped = true
+  stopReason = reason || stopReason
   if (pending) {
     clearTimeout(pending.handle)
     const resolve = pending.resolve

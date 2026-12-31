@@ -8,7 +8,7 @@
     <view class="card">
       <view class="between">
         <text class="title">新增命令</text>
-        <text class="muted" bindtap="toggleForm">{{showForm ? '收起' : '展开'}}</text>
+        <text class="muted link" bindtap="toggleForm">{{showForm ? '收起' : '展开'}}</text>
       </view>
       <view wx:if="{{showForm}}">
         <input class="input" style="margin-top:16rpx" placeholder="命令名称，如 启动测量" value="{{formName}}" bindinput="onFormName" />
@@ -36,8 +36,8 @@
             <view class="strong ellipsis">{{item.name}}</view>
             <view class="tiny">{{item.format}} · {{item.writeNoResponse ? '无响应写入' : '普通写入'}}</view>
           </view>
-          <text class="badge badge-info" bindtap="copyCommand" data-id="{{item.id}}">复制</text>
-          <text class="badge badge-danger" style="margin-left:8rpx" bindtap="deleteCommand" data-id="{{item.id}}">删除</text>
+          <view class="btn btn-mini" bindtap="copyCommand" data-id="{{item.id}}">复制</view>
+          <view class="btn btn-mini btn-danger" style="margin-left:8rpx" bindtap="deleteCommand" data-id="{{item.id}}">删除</view>
         </view>
         <view class="value-box mono" style="margin-top:10rpx">{{item.preview || '（空）'}}</view>
       </view>
@@ -60,7 +60,7 @@
           <text class="title">{{item.name}}</text>
           <view class="tiny">{{item.stepCount}} 个步骤</view>
         </view>
-        <text class="muted">{{expandedMacroId === item.id ? '收起' : '展开'}}</text>
+        <text class="muted link">{{expandedMacroId === item.id ? '收起' : '展开'}}</text>
       </view>
 
       <view wx:if="{{expandedMacroId === item.id}}" class="list-item">

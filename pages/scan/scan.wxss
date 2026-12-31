@@ -15,7 +15,14 @@
 }
 .spark-bar { flex: 1; min-width: 2rpx; background: #85B7EB; border-radius: 2rpx 2rpx 0 0; }
 
+.fav { font-size: 36rpx; line-height: 1; padding: 4rpx 8rpx; color: #C4CAD3; }
+.fav-on { color: #E8A33D; }
+.connected-card { border-color: #185FA5; }
+
 @media (prefers-color-scheme: dark) {
   .spark { background: #141920; }
   .spark-bar { background: #4E86B8; }
+  .fav { color: #5A646F; }
+  .fav-on { color: #F0C46B; }
+  .connected-card { border-color: #2E7FC4; }
 }

@@ -32,9 +32,10 @@ page {
 .grow { flex: 1; min-width: 0; }
 
 .title { font-size: 30rpx; font-weight: 500; color: #1F2329; }
-.subtitle { font-size: 24rpx; color: #8A9099; margin-top: 6rpx; }
-.muted { color: #8A9099; font-size: 24rpx; }
-.tiny { font-size: 22rpx; color: #A6ADB8; }
+.subtitle { font-size: 24rpx; color: #5F6B7A; margin-top: 6rpx; }
+.muted { color: #5F6B7A; font-size: 24rpx; }
+/* 小字也保持可读：#A6ADB8 在白底上对比度只有约 2.2:1 */
+.tiny { font-size: 22rpx; color: #6B7280; }
 .strong { font-weight: 500; }
 .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 24rpx; }
 .ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -58,6 +59,10 @@ page {
 .badge-danger { background: #FCEBEB; color: #A32D2D; }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 72rpx;
   font-size: 24rpx;
   padding: 10rpx 24rpx;
   border-radius: 999rpx;
@@ -87,7 +92,11 @@ page {
 .btn-ghost { background: #F1F5FA; border-color: #F1F5FA; color: #185FA5; }
 .btn-danger { background: #FFFFFF; border-color: #F3C6C6; color: #A32D2D; }
 /* 小按钮也要保证可点区域，64rpx 约 32px，避免误触 */
-.btn-mini { font-size: 22rpx; padding: 8rpx 24rpx; min-height: 64rpx; border-radius: 10rpx; }
+.btn-mini { font-size: 22rpx; padding: 8rpx 24rpx; min-height: 72rpx; border-radius: 10rpx; }
+/* 纯文字链接也留出点击热区 */
+.link { padding: 12rpx 0 12rpx 16rpx; }
+/* 搜索框的一键清空按钮 */
+.search-clear { padding: 0 4rpx 0 16rpx; font-size: 36rpx; line-height: 1; color: #6B7280; }
 .btn-block { display: flex; width: 100%; }
 .btn[disabled] { opacity: 0.45; }
 
@@ -221,7 +230,8 @@ page {
   .title { color: #E8EAED; }
   .subtitle { color: #9AA3AE; }
   .muted { color: #9AA3AE; }
-  .tiny { color: #6F7883; }
+  .tiny { color: #9AA3AE; }
+  .search-clear { color: #9AA3AE; }
   .section-title { color: #6F7883; }
 
   .badge { background: #232A33; color: #B6BFC9; }

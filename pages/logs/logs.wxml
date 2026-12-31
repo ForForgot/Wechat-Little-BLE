@@ -1,6 +1,7 @@
 <view class="page page-bottom">
   <view class="search">
     <input class="input" placeholder="搜索日志内容或数据" value="{{keyword}}" bindinput="onSearch" />
+    <text wx:if="{{keyword}}" class="search-clear" bindtap="clearKeyword">×</text>
   </view>
 
   <view class="chips">
@@ -14,6 +15,7 @@
   <view wx:if="{{logs.length === 0}}" class="empty">
     <view class="empty-title">暂无日志</view>
     <view class="empty-desc">扫描、连接、读写与订阅事件都会记录在这里</view>
+    <view class="btn btn-primary" style="margin-top:24rpx" bindtap="gotoScan">去扫描设备</view>
   </view>
 
   <view class="card card-flat">

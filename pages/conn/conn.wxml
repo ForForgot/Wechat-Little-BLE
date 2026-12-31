@@ -5,7 +5,10 @@
         <view class="title ellipsis">{{deviceName}}</view>
         <view class="subtitle mono ellipsis">{{deviceId}}</view>
       </view>
-      <text class="badge {{connection === 'connected' ? 'badge-success' : (connection === 'connecting' ? 'badge-warn' : '')}}">{{connectionText}}</text>
+      <view class="row gap8" style="flex-shrink:0">
+        <text class="badge {{connection === 'connected' ? 'badge-success' : (connection === 'connecting' ? 'badge-warn' : '')}}">{{connectionText}}</text>
+        <view wx:if="{{connection !== 'disconnected'}}" class="btn btn-mini btn-danger" bindtap="bindDisconnect">断开</view>
+      </view>
     </view>
     <view class="row wrap gap16" style="margin-top:16rpx">
       <text class="muted">MTU {{mtu}}</text>
@@ -17,7 +20,6 @@
       <view class="btn btn-mini" bindtap="bindReconnect">重新连接</view>
       <view class="btn btn-mini btn-ghost" bindtap="gotoLibrary">调试库</view>
       <view class="btn btn-mini btn-ghost" bindtap="gotoLogs">日志</view>
-      <view class="btn btn-mini btn-danger" bindtap="bindDisconnect">断开</view>
     </view>
   </view>
 
@@ -34,6 +36,7 @@
   <view wx:if="{{!loading && services.length === 0 && !error}}" class="empty">
     <view class="empty-title">暂无服务</view>
     <view class="empty-desc">连接成功后会在此列出 GATT 服务与特征值</view>
+    <view class="btn btn-primary" style="margin-top:24rpx" bindtap="bindReconnect">重新连接</view>
   </view>
 
   <view wx:for="{{services}}" wx:for-item="svc" wx:for-index="si" wx:key="uuid" class="card card-flat">
@@ -47,7 +50,7 @@
         <view class="tiny mono ellipsis" style="margin-top:6rpx">{{svc.uuid}}</view>
       </view>
       <view class="row" style="flex-shrink:0;margin-left:12rpx">
-        <text class="muted">{{svc.expanded ? '收起' : '展开'}} · {{svc.loaded ? svc.chars.length : '…'}}</text>
+        <text class="muted">{{svc.loaded ? svc.chars.length + ' 个特征值' : '加载中…'}}</text>
         <view class="chevron" style="transform: rotate({{svc.expanded ? 135 : 45}}deg)"></view>
       </view>
     </view>
@@ -82,7 +85,7 @@
   <view wx:if="{{recentLogs.length}}" class="card">
     <view class="between">
       <text class="title">最近通信</text>
-      <text class="muted" bindtap="gotoLogs">查看全部</text>
+      <text class="muted link" bindtap="gotoLogs">查看全部</text>
     </view>
     <view wx:for="{{recentLogs}}" wx:for-item="log" class="row gap12" style="margin-top:12rpx">
       <text class="tiny mono" style="flex-shrink:0">{{log.time}}</text>
@@ -92,10 +95,10 @@
 
   <view wx:if="{{showWritePanel || showMacroPanel}}" class="panel-mask" bindtap="bindClosePanels"></view>
 
-  <view wx:if="{{showWritePanel}}" class="fixed-bottom fixed-bottom-safe">
+  <view wx:if="{{showWritePanel}}" class="fixed-bottom fixed-bottom-safe panel">
     <view class="between" style="margin-bottom:12rpx">
       <text class="title ellipsis" style="max-width:440rpx">写入 · {{writeTargetLabel}}</text>
-      <text class="muted" bindtap="bindWriteClose">关闭</text>
+      <text class="muted link" bindtap="bindWriteClose">关闭</text>
     </view>
     <view class="chips" style="padding:0 0 12rpx">
       <view wx:for="{{formats}}" wx:for-item="f" class="chip {{writeFormat === f ? 'chip-active' : ''}}" bindtap="bindWriteFormat" data-format="{{f}}">{{f}}</view>
@@ -114,14 +117,14 @@
     <view class="row gap8" style="margin-top:16rpx">
       <view class="btn grow" bindtap="bindWriteClose">取消</view>
       <view class="btn grow" bindtap="bindSaveCommand">存为常用</view>
-      <view class="btn btn-primary grow" bindtap="bindWriteSend">发送</view>
+      <view class="btn btn-primary grow" disabled="{{writeSending}}" bindtap="bindWriteSend">{{writeSending ? '发送中…' : '发送'}}</view>
     </view>
   </view>
 
-  <view wx:if="{{showMacroPanel}}" class="fixed-bottom fixed-bottom-safe">
+  <view wx:if="{{showMacroPanel}}" class="fixed-bottom fixed-bottom-safe panel">
     <view class="between" style="margin-bottom:12rpx">
       <text class="title">宏序列</text>
-      <text class="muted" bindtap="bindMacroClose">关闭</text>
+      <text class="muted link" bindtap="bindMacroClose">关闭</text>
     </view>
     <view wx:if="{{macroTargetLabels.length}}" class="row gap8" style="margin-bottom:12rpx">
       <text class="muted" style="flex-shrink:0">目标特征值</text>

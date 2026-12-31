@@ -108,6 +108,15 @@ Page({
     this.refresh(logger.list())
   },
 
+  clearKeyword: function () {
+    this.setData({ keyword: '' })
+    this.refresh(logger.list())
+  },
+
+  gotoScan: function () {
+    wx.switchTab({ url: '/pages/scan/scan' })
+  },
+
   clearLogs: function () {
     const that = this
     wx.showModal({

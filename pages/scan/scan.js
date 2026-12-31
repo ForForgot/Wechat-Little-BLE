@@ -4,7 +4,9 @@ const adv = require('../../utils/adv.js')
 const signal = require('../../utils/signal.js')
 const privacy = require('../../utils/privacy.js')
 
-const REFRESH_INTERVAL = 600
+// 设备多的时候 600ms 全量刷新会明显卡顿，放宽到 1.2s 并配合分页渲染
+const REFRESH_INTERVAL = 1200
+const PAGE_SIZE = 30
 
 function signalLevel(rssi) {
   if (rssi >= -55) return 4
@@ -24,9 +26,15 @@ function buildSubtitle(info) {
   const parts = []
   if (info.serviceLabels.length) parts.push(info.serviceLabels.slice(0, 2).join('、'))
   if (info.manufacturer) parts.push('厂商 ' + info.manufacturer)
-  if (!info.connectable) parts.push('不可连接')
+  // 「不可连接」由卡片上的「仅广播」徽标表达，这里不再重复
   if (!parts.length) parts.push('无广播服务信息')
   return parts.join(' · ')
+}
+
+function noticeActionText(kind) {
+  if (kind === 'permission') return '去设置'
+  if (kind === 'privacy') return '重新授权'
+  return '重试'
 }
 
 function ensureLocation() {
@@ -70,9 +78,15 @@ Page({
     favoritesOnly: false,
     notice: '',
     noticeKind: '',
+    noticeAction: '重试',
     demoMode: false,
     expandedId: '',
-    total: 0
+    total: 0,
+    matched: 0,
+    displayLimit: PAGE_SIZE,
+    connected: false,
+    connectedId: '',
+    connectedName: ''
   },
 
   onLoad: function () {
@@ -95,7 +109,13 @@ Page({
     this._keepScanning = false
     this._dirty = true
     this.setData({ demoMode: !!app.getSettings().demoMode })
-    this.startScan()
+    this.syncConnection()
+    // 已连接设备时不自动扫描：连接中扫描既耗电，在部分 Android 机型上还会影响连接稳定性
+    if (this.data.connected) {
+      this.setData({ scanning: false })
+    } else {
+      this.startScan()
+    }
   },
 
   onHide: function () {
@@ -109,12 +129,20 @@ Page({
     this.clearScanTimer()
     this._unsub.forEach(function (fn) { fn() })
     this._unsub = []
-    ble.release()
+    // 不在这里 release：蓝牙适配器与连接属于全局状态，
+    // 只有演示模式切换时才整体释放，避免返回扫描页就把连接关掉
   },
 
   onPullDownRefresh: function () {
     this.startScan(true)
     wx.stopPullDownRefresh()
+  },
+
+  onReachBottom: function () {
+    if (this.data.devices.length >= this.data.matched) return
+    this.setData({ displayLimit: this.data.displayLimit + PAGE_SIZE })
+    this._dirty = true
+    this.flush()
   },
 
   clearScanTimer: function () {
@@ -124,15 +152,32 @@ Page({
     }
   },
 
+  syncConnection: function () {
+    const st = ble.getState()
+    const connected = st.connection === 'connected'
+    let name = ''
+    if (connected) {
+      const active = app.getActiveDevice() || {}
+      const raw = this._raw[st.deviceId]
+      name = (active.deviceId === st.deviceId && active.name) || (raw && raw.name) || '未命名设备'
+    }
+    this.setData({
+      connected: connected,
+      connectedId: connected ? st.deviceId : '',
+      connectedName: name
+    })
+  },
+
   onStateChange: function (state) {
     this.setData({ scanning: state.scanning })
+    this.syncConnection()
   },
 
   onAdapterChange: function (res) {
     if (!res.available) {
-      this.setData({ notice: '系统蓝牙已关闭，请打开蓝牙后重试' })
+      this.setData({ notice: '系统蓝牙已关闭，请打开蓝牙后重试', noticeKind: 'retry', noticeAction: '重试' })
     } else {
-      this.setData({ notice: '' })
+      this.setData({ notice: '', noticeKind: '', noticeAction: '重试' })
     }
   },
 
@@ -211,9 +256,11 @@ Page({
     }, this)
 
     list.sort(function (a, b) { return b.rssi - a.rssi })
+    // 只渲染前 displayLimit 条，触底再加载，避免几百台设备时一次 setData 整棵列表
     this.setData({
-      devices: list,
-      total: Object.keys(this._raw).length
+      devices: list.slice(0, this.data.displayLimit),
+      total: Object.keys(this._raw).length,
+      matched: list.length
     })
   },
 
@@ -226,7 +273,12 @@ Page({
       : privacy.ensure()
     gatePromise.then(function (gate) {
       if (!gate.ok) {
-        that.setData({ notice: gate.message, noticeKind: gate.kind, scanning: false })
+        that.setData({
+          notice: gate.message,
+          noticeKind: gate.kind,
+          noticeAction: noticeActionText(gate.kind),
+          scanning: false
+        })
         return null
       }
       return ensureLocation().then(function () {
@@ -238,7 +290,7 @@ Page({
           that._dirty = true
           that.flush()
         }
-        that.setData({ notice: '', noticeKind: '', scanning: true })
+        that.setData({ notice: '', noticeKind: '', noticeAction: '重试', scanning: true })
         that.clearScanTimer()
         const timeout = Number(app.getSettings().scanTimeout) || 0
         if (timeout > 0) {
@@ -252,26 +304,32 @@ Page({
     }).catch(function (err) {
       const privacyHint = privacy.describe(err)
       let hint = privacyHint || ble.describeError(err)
-      let kind = 'permission'
+      let kind = 'retry'
       if (privacyHint) {
-        kind = 'config'
+        kind = /未配置|声明/.test(privacyHint) ? 'config' : 'privacy'
       } else if (err.errCode === 10001) {
         hint = '系统蓝牙未开启或设备不支持 BLE，请打开蓝牙后重试'
       } else if (/location|定位/i.test(hint)) {
         hint = 'Android 需要定位权限与定位开关，请授权后重试'
+        kind = 'permission'
       }
-      that.setData({ notice: hint, noticeKind: kind, scanning: false })
+      that.setData({
+        notice: hint,
+        noticeKind: kind,
+        noticeAction: noticeActionText(kind),
+        scanning: false
+      })
     })
   },
 
   onNoticeAction: function () {
-    // 只有系统权限类问题才跳小程序设置页；隐私与蓝牙关闭都靠重试解决
+    // 只有系统权限类问题才跳小程序设置页；隐私与蓝牙不可用都靠重试解决
     if (this.data.noticeKind === 'permission') {
       this.openSystemSettings()
-    } else {
-      this.setData({ notice: '', noticeKind: '' })
-      this.startScan()
+      return
     }
+    this.setData({ notice: '', noticeKind: '', noticeAction: '重试' })
+    this.startScan()
   },
 
   toggleScan: function () {
@@ -284,14 +342,20 @@ Page({
   },
 
   onSearch: function (e) {
-    this.setData({ keyword: e.detail.value })
+    this.setData({ keyword: e.detail.value, displayLimit: PAGE_SIZE })
+    this._dirty = true
+    this.flush()
+  },
+
+  clearKeyword: function () {
+    this.setData({ keyword: '', displayLimit: PAGE_SIZE })
     this._dirty = true
     this.flush()
   },
 
   resetFilters: function () {
     app.saveSettings({ rssiThreshold: -95, onlyConnectable: false, favoritesOnly: false })
-    this.setData({ rssiThreshold: -95, onlyConnectable: false, favoritesOnly: false })
+    this.setData({ rssiThreshold: -95, onlyConnectable: false, favoritesOnly: false, displayLimit: PAGE_SIZE })
     this._dirty = true
     this.flush()
   },
@@ -299,7 +363,7 @@ Page({
   toggleFavorites: function () {
     const next = !this.data.favoritesOnly
     app.saveSettings({ favoritesOnly: next })
-    this.setData({ favoritesOnly: next })
+    this.setData({ favoritesOnly: next, displayLimit: PAGE_SIZE })
     this._dirty = true
     this.flush()
   },
@@ -307,7 +371,7 @@ Page({
   toggleConnectable: function () {
     const next = !this.data.onlyConnectable
     app.saveSettings({ onlyConnectable: next })
-    this.setData({ onlyConnectable: next })
+    this.setData({ onlyConnectable: next, displayLimit: PAGE_SIZE })
     this._dirty = true
     this.flush()
   },
@@ -315,7 +379,7 @@ Page({
   toggleStrong: function () {
     const next = this.data.rssiThreshold <= -95 ? -70 : -95
     app.saveSettings({ rssiThreshold: next })
-    this.setData({ rssiThreshold: next })
+    this.setData({ rssiThreshold: next, displayLimit: PAGE_SIZE })
     this._dirty = true
     this.flush()
   },
@@ -341,6 +405,27 @@ Page({
     if (!device) return
     app.setActiveDevice(device)
     wx.navigateTo({ url: '/pages/conn/conn?deviceId=' + encodeURIComponent(id) })
+  },
+
+  openConnected: function () {
+    const id = this.data.connectedId
+    if (!id) return
+    const prev = app.getActiveDevice() || {}
+    app.setActiveDevice({
+      deviceId: id,
+      name: this.data.connectedName,
+      rssi: prev.deviceId === id ? prev.rssi : undefined
+    })
+    wx.navigateTo({ url: '/pages/conn/conn?deviceId=' + encodeURIComponent(id) })
+  },
+
+  disconnectConnected: function () {
+    const that = this
+    ble.closeConnection().then(function () {
+      that.syncConnection()
+      that.setData({ notice: '', noticeKind: '', noticeAction: '重试' })
+      that.startScan()
+    })
   },
 
   openSignal: function (e) {

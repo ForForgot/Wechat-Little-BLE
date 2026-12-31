@@ -23,6 +23,17 @@ const ERROR_MESSAGES = {
 const listeners = {}
 const handlers = {}
 const config = { mtu: 23 }
+// 记录已开启订阅的特征值，页面重建（如从调试库返回）时可以恢复「订阅中」状态
+const notifying = {}
+function notifyKey(serviceId, characteristicId) {
+  return uuids.compact(serviceId) + '/' + uuids.compact(characteristicId)
+}
+function clearNotifying() {
+  Object.keys(notifying).forEach(function (key) { delete notifying[key] })
+}
+function isNotifying(serviceId, characteristicId) {
+  return !!notifying[notifyKey(serviceId, characteristicId)]
+}
 // 主动断开后，系统可能再抛一次断开回调；用它识别并忽略这次回声
 let closingId = ''
 
@@ -158,6 +169,7 @@ function registerHandlers() {
     if (!res.available) {
       state.scanning = false
       state.connection = 'disconnected'
+      clearNotifying()
     }
     logger.warn('adapter', res.available ? '系统蓝牙已开启' : '系统蓝牙已关闭')
     emit('adapter', res)
@@ -173,6 +185,7 @@ function registerHandlers() {
     if (state.deviceId && res.deviceId !== state.deviceId) return
     state.deviceId = res.deviceId
     state.connection = res.connected ? 'connected' : 'disconnected'
+    if (!res.connected) clearNotifying()
     logger.info('ble', res.connected ? '连接建立' : '连接断开')
     emit('connection', res)
     emit('state', snapshot())
@@ -301,9 +314,21 @@ function connect(deviceId) {
   closingId = ''
   return init()
     .then(function () {
+      // 已经连着同一台时直接复用，换设备时先断开上一台，避免旧连接泄漏
+      if (state.deviceId === deviceId && state.connection === 'connected') {
+        return 'already'
+      }
+      if (state.deviceId && state.deviceId !== deviceId) {
+        return closeConnection(state.deviceId).then(function () { return null })
+      }
+      return null
+    })
+    .then(function (flag) {
+      if (flag === 'already') return 'already'
       return state.scanning ? stopScan() : null
     })
-    .then(function () {
+    .then(function (flag) {
+      if (flag === 'already') return 'already'
       state.deviceId = deviceId
       state.connection = 'connecting'
       emit('state', snapshot())
@@ -367,6 +392,9 @@ function notify(params) {
       throw err
     })
     .then(function (res) {
+      const key = notifyKey(params.serviceId, params.characteristicId)
+      if (params.enable) notifying[key] = true
+      else delete notifying[key]
       logger.info('notify', (params.enable ? '开启 ' : '关闭 ') + uuids.displayUuid(params.characteristicId))
       return res
     })
@@ -416,8 +444,10 @@ function closeConnection(deviceId) {
     .then(function () {
       state.connection = 'disconnected'
       state.deviceId = ''
+      clearNotifying()
       logger.info('ble', '连接已关闭')
-      if (state.demo) emit('connection', { deviceId: id, connected: false })
+      // 手动断开也广播一次，宏运行器与详情页不必依赖系统回调才能感知
+      emit('connection', { deviceId: id, connected: false })
       emit('state', snapshot())
       setTimeout(function () {
         if (closingId === id) closingId = ''
@@ -441,6 +471,7 @@ function release() {
     unregisterHandlers()
     demo.stop()
     closingId = ''
+    clearNotifying()
     state.initialized = false
     state.adapterAvailable = false
     state.scanning = false
@@ -509,6 +540,7 @@ module.exports = {
     if (opts && opts.mtu) config.mtu = opts.mtu
   },
   getState: snapshot,
+  isNotifying: isNotifying,
   init: init,
   startScan: startScan,
   stopScan: stopScan,
@@ -522,6 +554,13 @@ module.exports = {
   write: write,
   notify: notify,
   describeError: function (err) {
-    return (err && err.message) || String(err || '未知错误')
+    const msg = (err && err.message) || String(err || '未知错误')
+    // 模拟器 / 不支持 BLE 的环境返回的是英文原文，需要翻译成用户能看懂的提示
+    if (/bluetooth adapter unavailable|bluetooth.*not support|not support.*bluetooth/i.test(msg)) {
+      return '当前环境蓝牙不可用：模拟器不支持 BLE，请改用真机，或在设置中开启演示模式'
+    }
+    if (/device.*already connected|已连接/i.test(msg)) return '设备已处于连接状态'
+    if (/errCode\s*[:=]?\s*10011|10012/.test(msg)) return '操作正在进行中，请稍后再试'
+    return msg
   }
 }

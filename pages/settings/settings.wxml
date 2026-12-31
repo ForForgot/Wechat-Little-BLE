@@ -31,7 +31,7 @@
       <text class="badge badge-info">{{settings.mtu}} 字节</text>
     </view>
     <slider min="{{23}}" max="{{247}}" step="{{1}}" value="{{settings.mtu}}" bindchange="onMtu" activeColor="{{brandColor}}" />
-    <view class="tiny">仅 Android 支持主动协商；写入会按 MTU-3 自动分包</view>
+    <view class="tiny">仅 Android 支持主动协商；写入会按 MTU-3 自动分包；修改后对下次连接生效</view>
 
     <view class="divider"></view>
     <view class="title">默认数值格式</view>

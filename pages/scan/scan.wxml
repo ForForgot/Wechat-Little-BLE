@@ -1,33 +1,62 @@
 <view class="page page-bottom">
   <view class="search">
     <input class="input" placeholder="搜索名称 / MAC / 厂商" value="{{keyword}}" bindinput="onSearch" confirm-type="search" />
+    <text wx:if="{{keyword}}" class="search-clear" bindtap="clearKeyword">×</text>
   </view>
 
   <view class="chips">
     <view class="chip {{!favoritesOnly && !onlyConnectable && rssiThreshold <= -95 ? 'chip-active' : ''}}" bindtap="resetFilters">全部</view>
     <view class="chip {{favoritesOnly ? 'chip-active' : ''}}" bindtap="toggleFavorites">已收藏</view>
     <view class="chip {{onlyConnectable ? 'chip-active' : ''}}" bindtap="toggleConnectable">仅可连接</view>
-    <view class="chip {{rssiThreshold > -95 ? 'chip-active' : ''}}" bindtap="toggleStrong">信号 > -70</view>
+    <view class="chip {{rssiThreshold > -95 ? 'chip-active' : ''}}" bindtap="toggleStrong">{{rssiThreshold > -95 ? '信号 > ' + rssiThreshold : '信号筛选'}}</view>
   </view>
 
   <view wx:if="{{notice}}" class="state-bar state-bar-error">
     <view class="row">
       <text class="grow">{{notice}}</text>
-      <view class="btn btn-mini" bindtap="onNoticeAction">{{noticeKind === 'permission' ? '去设置' : (noticeKind === 'privacy' ? '重新授权' : '重试')}}</view>
+      <view class="btn btn-mini" bindtap="onNoticeAction">{{noticeAction}}</view>
     </view>
   </view>
   <view wx:else class="state-bar {{scanning ? '' : 'state-bar-warn'}}">
     <view class="row">
       <view class="dot {{scanning ? 'dot-on' : 'dot-off'}}"></view>
-      <text>{{scanning ? '扫描中' : '扫描已停止'}} · 发现 {{total}} 台 · 显示 {{devices.length}} 台</text>
+      <text>{{scanning ? '扫描中' : '扫描已停止'}} · 发现 {{total}} 台 · 符合筛选 {{matched}} 台</text>
     </view>
   </view>
 
   <view wx:if="{{demoMode}}" class="state-bar state-bar-warn">演示模式已开启 · 展示模拟设备，不会调用真实蓝牙</view>
 
+  <view wx:if="{{connected}}" class="card connected-card" bindtap="openConnected">
+    <view class="between">
+      <view class="grow">
+        <view class="title ellipsis">{{connectedName}}</view>
+        <view class="tiny mono ellipsis">{{connectedId}}</view>
+      </view>
+      <text class="badge badge-success">已连接</text>
+    </view>
+    <view class="row gap8" style="margin-top:16rpx">
+      <view class="btn btn-mini btn-primary" catchtap="openConnected">进入详情</view>
+      <view class="btn btn-mini btn-danger" catchtap="disconnectConnected">断开</view>
+    </view>
+  </view>
+
   <view wx:if="{{devices.length === 0}}" class="empty">
-    <view class="empty-title">{{total > 0 ? '没有符合条件的设备' : '正在搜索附近的 BLE 设备'}}</view>
-    <view class="empty-desc">{{total > 0 ? '试试放宽筛选条件或清空搜索词' : '请确认系统蓝牙已开启；Android 还需开启定位权限与定位开关'}}</view>
+    <block wx:if="{{notice}}">
+      <view class="empty-title">暂时无法扫描</view>
+      <view class="empty-desc">{{notice}}</view>
+    </block>
+    <block wx:elif="{{total > 0}}">
+      <view class="empty-title">没有符合条件的设备</view>
+      <view class="empty-desc">试试放宽筛选条件或清空搜索词</view>
+    </block>
+    <block wx:elif="{{scanning}}">
+      <view class="empty-title">正在搜索附近的 BLE 设备</view>
+      <view class="empty-desc">请确认系统蓝牙已开启；Android 还需开启定位权限与定位开关</view>
+    </block>
+    <block wx:else>
+      <view class="empty-title">尚未开始扫描</view>
+      <view class="empty-desc">点击下方「开始扫描」搜索附近的 BLE 设备</view>
+    </block>
   </view>
 
   <view wx:for="{{devices}}" wx:key="deviceId" class="card" bindtap="openDevice" data-deviceid="{{item.deviceId}}">
@@ -41,6 +70,7 @@
           <view wx:for="{{item.bars}}" wx:for-item="bar" class="bar {{bar.on ? 'bar-on' : ''}}" style="height:{{bar.h}}rpx"></view>
         </view>
         <text class="muted">{{item.rssiText}}</text>
+        <text class="fav {{item.favorite ? 'fav-on' : ''}}" catchtap="toggleFavorite" data-deviceid="{{item.deviceId}}">{{item.favorite ? '★' : '☆'}}</text>
       </view>
       <view class="chevron"></view>
     </view>
@@ -55,7 +85,6 @@
     <view class="between" style="margin-top:16rpx">
       <text class="tiny mono ellipsis" style="max-width:280rpx">{{item.deviceId}}</text>
       <view class="row gap8">
-        <view class="btn btn-mini" catchtap="toggleFavorite" data-deviceid="{{item.deviceId}}">{{item.favorite ? '取消收藏' : '收藏'}}</view>
         <view class="btn btn-mini" catchtap="toggleExpand" data-deviceid="{{item.deviceId}}">{{expandedId === item.deviceId ? '收起' : '广播'}}</view>
         <view class="btn btn-mini btn-ghost" catchtap="openSignal" data-deviceid="{{item.deviceId}}">曲线</view>
       </view>
@@ -87,6 +116,7 @@
   </view>
 
   <view class="fixed-bottom">
-    <view class="btn btn-primary btn-block" bindtap="toggleScan">{{scanning ? '停止扫描' : '开始扫描'}}</view>
+    <view wx:if="{{notice}}" class="btn btn-primary btn-block" bindtap="onNoticeAction">{{noticeAction}}</view>
+    <view wx:else class="btn btn-primary btn-block" bindtap="toggleScan">{{scanning ? '停止扫描' : '开始扫描'}}</view>
   </view>
 </view>
