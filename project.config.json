@@ -2,8 +2,14 @@
   "description": "BLE 调试工具 - 微信小程序蓝牙调试器",
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": ".workbuddy-ai" },
-      { "type": "folder", "value": "scripts" }
+      {
+        "value": ".workbuddy-ai",
+        "type": "folder"
+      },
+      {
+        "value": "scripts",
+        "type": "folder"
+      }
     ],
     "include": []
   },
@@ -32,7 +38,20 @@
     "showES6CompileOption": false,
     "useCompilerPlugins": false,
     "ignoreDevUnusedFiles": true,
-    "ignoreUploadUnusedFiles": true
+    "ignoreUploadUnusedFiles": true,
+    "compileWorklet": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
   },
   "compileType": "miniprogram",
   "libVersion": "3.5.0",
@@ -40,5 +59,6 @@
   "projectname": "Wechat-Little-BLE",
   "simulatorType": "wechat",
   "simulatorPluginLibVersion": {},
-  "condition": {}
+  "condition": {},
+  "editorSetting": {}
 }
